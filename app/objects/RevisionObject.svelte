@@ -69,6 +69,9 @@
             <span class="email"><AuthorSpan author={header.author} /></span>
 
             <span class="refs">
+                {#each header.workspace_names as wsName}
+                    <div><span class="workspace-ref">@{wsName}</span></div>
+                {/each}
                 {#each header.refs as ref}
                     {#if ref.type != "Tag"}
                         {#if !noBookmarks && (ref.type == "LocalBookmark" || !ref.is_synced || !ref.is_tracked)}
@@ -98,6 +101,9 @@
                 <span class="email"><AuthorSpan author={header.author} /></span>
 
                 <span class="refs">
+                    {#each header.workspace_names as wsName}
+                        <div><span class="workspace-ref">@{wsName}</span></div>
+                    {/each}
                     {#each header.refs as ref}
                         {#if ref.type != "Tag"}
                             {#if ref.type == "LocalBookmark" || !ref.is_synced || !ref.is_tracked}
@@ -163,6 +169,13 @@
         justify-content: end;
         gap: 3px;
         color: var(--ctp-text);
+    }
+
+    .workspace-ref {
+        pointer-events: auto;
+        user-select: text;
+        color: var(--ctp-teal);
+        font-family: var(--stack-code);
     }
 
     /* multiple elements can have these */

@@ -431,7 +431,7 @@ async fn handle_query(
     };
 
     let revset = match ws
-        .evaluate_revset_str(revset_str)
+        .evaluate_revset_with_all_workspaces(revset_str)
         .context("evaluate revset")
     {
         Ok(x) => x,

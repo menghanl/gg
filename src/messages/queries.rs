@@ -97,6 +97,8 @@ pub struct RevHeader {
     pub is_immutable: bool,
     pub refs: Vec<StoreRef>,
     pub parent_ids: Vec<CommitId>,
+    /// names of all workspaces whose working copy is this commit
+    pub workspace_names: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

@@ -85,6 +85,8 @@ pub struct SessionOperation {
     pub wc_id: CommitId,
     ref_index: OnceCell<Rc<RefIndex>>,
     prefix_context: IdPrefixContext,
+    /// reverse map: commit id → workspace names whose working copy is that commit
+    wc_names: HashMap<CommitId, Vec<String>>,
 }
 
 #[derive(Debug, Error)]
@@ -217,6 +219,21 @@ impl WorkspaceSession<'_> {
     ) -> Result<Box<dyn Revset + 'op>, RevsetError> {
         let revset_expr = parse_revset(&self.parse_context(), revset_str)?;
         self.evaluate_revset_expr(self.operation.repo.as_ref(), revset_expr)
+    }
+
+    /// evaluate a revset and union in all workspace working copies so they always appear in the log
+    pub fn evaluate_revset_with_all_workspaces<'op>(
+        &'op self,
+        revset_str: &str,
+    ) -> Result<Box<dyn Revset + 'op>, RevsetError> {
+        let revset_expr = parse_revset(&self.parse_context(), revset_str)?;
+        let wc_ids = self.all_wc_commit_ids();
+        let combined = if wc_ids.len() > 1 {
+            revset_expr.union(&RevsetExpression::commits(wc_ids))
+        } else {
+            revset_expr
+        };
+        self.evaluate_revset_expr(self.operation.repo.as_ref(), combined)
     }
 
     pub fn evaluate_revset_commits<'op>(
@@ -482,6 +499,11 @@ impl WorkspaceSession<'_> {
             .get_or_init(|| Rc::new(build_ref_index(self.operation.repo.as_ref())))
     }
 
+    /// all workspace working-copy commit ids (for augmenting the log revset)
+    pub fn all_wc_commit_ids(&self) -> Vec<CommitId> {
+        self.view().wc_commit_ids().values().cloned().collect()
+    }
+
     /************************************
      * IPC-message formatting functions *
      ************************************/
@@ -629,6 +651,13 @@ impl WorkspaceSession<'_> {
             .map(Result::Ok)
             .unwrap_or_else(|| self.check_immutable(vec![commit.id().clone()]))?;
 
+        let workspace_names = self
+            .operation
+            .wc_names
+            .get(commit.id())
+            .cloned()
+            .unwrap_or_default();
+
         Ok(messages::RevHeader {
             id: self.format_id(commit),
             description: commit.description().into(),
@@ -642,6 +671,7 @@ impl WorkspaceSession<'_> {
                 .iter()
                 .map(|commit_id| self.format_commit_id(commit_id))
                 .collect(),
+            workspace_names,
         })
     }
 
@@ -1184,11 +1214,21 @@ impl SessionOperation {
                 RevsetExpression::all()
             });
 
+        // build reverse lookup: commit id → workspace name(s)
+        let mut wc_names: HashMap<CommitId, Vec<String>> = HashMap::new();
+        for (name, commit_id) in repo.view().wc_commit_ids() {
+            wc_names
+                .entry(commit_id.clone())
+                .or_default()
+                .push(name.as_symbol().to_string());
+        }
+
         SessionOperation {
             repo,
             wc_id,
             ref_index: OnceCell::default(),
             prefix_context,
+            wc_names,
         }
     }
 

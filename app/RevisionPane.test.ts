@@ -41,6 +41,7 @@ function createMockRevs(): Extract<RevsResult, { type: "Detail" }> {
                 is_immutable: false,
                 refs: [],
                 parent_ids: [],
+                workspace_names: [],
             },
         ],
         parents: [],
